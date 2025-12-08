@@ -157,7 +157,17 @@ define( 'DB_PASSWORD', 'pass' );
 define( 'DB_HOST', getenv('WP_DB_HOST') );
 define( 'DB_CHARSET', 'utf8' );
 define( 'DB_COLLATE', '' );
-define( 'WP_DEBUG', $WP_DEBUG );
+
+\$matomo_is_archive_request = !empty(\$_SERVER['argv'])
+                             && is_array(\$_SERVER['argv'])
+                             && in_array('climulti:request', \$_SERVER['argv'], true);
+
+if ( \$matomo_is_archive_request ) {
+    define( 'WP_DEBUG', false );
+} else {
+    define( 'WP_DEBUG', $WP_DEBUG );
+}
+
 define( 'WP_DEBUG_LOG', $WP_DEBUG_LOG );
 define( 'WP_DEBUG_DISPLAY', $WP_DEBUG_DISPLAY );
 define( 'WP_ENVIRONMENT_TYPE', 'local' );
@@ -397,11 +407,8 @@ EOF
     echo "installing wp-statistics"
 
     WP_STATS_VERSION=""
-    if php -r "exit('$WORDPRESS_VERSION' !== 'trunk' && version_compare('$WORDPRESS_VERSION', '5.3', '<') ? 0 : 1);"; then
+    if php -r "exit('$WORDPRESS_VERSION' !== 'trunk' && version_compare('$WORDPRESS_VERSION', '5.3', '<') ? 0 : 1);" || php -r "exit(version_compare(PHP_VERSION, '8.0', '<') ? 0 : 1);"; then
       WP_STATS_VERSION="--version=13.2.16"
-    elif php -r "exit('$WORDPRESS_VERSION' !== 'trunk' && version_compare(PHP_VERSION, '8.0', '<') ? 0 : 1);"; then
-      echo "php version is: $PHP_VERSION"
-      WP_STATS_VERSION="--version=14.5.2"
     fi
 
     /var/www/html/wp-cli.phar --allow-root --path=/var/www/html/$WORDPRESS_FOLDER plugin install --activate wp-statistics $WP_STATS_VERSION
@@ -432,6 +439,7 @@ EOF
   if php -r 'exit(version_compare(PHP_VERSION, "7.3", "<") ? 0 : 1);'; then
     OCEANWP_VERSION="--version=3.5.5"
   fi
+
   /var/www/html/wp-cli.phar --path=/var/www/html/$WORDPRESS_FOLDER --allow-root theme install oceanwp --activate $OCEANWP_VERSION
 
   # setup woocommerce if requested
@@ -616,12 +624,13 @@ EOF
   \$pdo->exec('CREATE DATABASE IF NOT EXISTS \`${WP_DB_NAME}_test\`');\
   \$pdo->exec('GRANT ALL PRIVILEGES ON ${WP_DB_NAME}_test.* TO \'root\'@\'%\' IDENTIFIED BY \'pass\'');"
 
-  # install GeoLite2 for matomo/wp-statisitcs
-  if [ ! -f /var/www/html/$WORDPRESS_FOLDER/wp-content/uploads/matomo/GeoIP2-City.mmdb ]; then
+  # install GeoLite2 for wp-statisitcs
+  if [ ! -f /var/www/html/$WORDPRESS_FOLDER/wp-content/uploads/wp-statistics/GeoLite2-City.mmdb ]; then
     echo "downloading GeoLite2-City.mmdb..."
 
-    mkdir -p /var/www/html/$WORDPRESS_FOLDER/wp-content/uploads/matomo
-    curl 'https://cdn.jsdelivr.net/npm/geolite2-city/GeoLite2-City.mmdb.gz' > /var/www/html/$WORDPRESS_FOLDER/wp-content/uploads/matomo/GeoIP2-City.mmdb
+    mkdir -p /var/www/html/$WORDPRESS_FOLDER/wp-content/uploads/wp-statistics
+    curl 'https://cdn.jsdelivr.net/npm/geolite2-city/GeoLite2-City.mmdb.gz' > /var/www/html/$WORDPRESS_FOLDER/wp-content/uploads/wp-statistics/GeoLite2-City.mmdb.gz
+    gunzip /var/www/html/$WORDPRESS_FOLDER/wp-content/uploads/wp-statistics/GeoLite2-City.mmdb.gz
   fi
 
   # set allow_wp_app_password_auth tracker config, used in tests

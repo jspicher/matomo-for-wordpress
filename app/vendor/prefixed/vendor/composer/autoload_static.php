@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInite515384d375d39544b1a185726c574c0
+class ComposerStaticInit1f3aa305c9660518a22300af13031ecc
 {
     public static $files = array (
         '57561443c5204a2081a57dea43ad4761' => __DIR__ . '/../..' . '/twig/twig/src/Resources/core.php',
@@ -960,7 +960,7 @@ class ComposerStaticInite515384d375d39544b1a185726c574c0
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInite515384d375d39544b1a185726c574c0::$classMap;
+            $loader->classMap = ComposerStaticInit1f3aa305c9660518a22300af13031ecc::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -43,7 +43,11 @@ class Website {
   }
 
   async getWpFolder() {
-    const wordpressVersion = process.env.WORDPRESS_VERSION || (await getLatestWordpressVersion());
+    let wordpressVersion = process.env.WORDPRESS_VERSION || 'latest';
+    if (wordpressVersion === 'latest') {
+      wordpressVersion = await getLatestWordpressVersion();
+    }
+
     const wordpressFolder = this.wordPressFolderOverride || process.env.WORDPRESS_FOLDER || wordpressVersion;
     return wordpressFolder;
   }
@@ -244,29 +248,57 @@ class Website {
             window.jQuery('span:contains(Cash on delivery)').closest('.woocommerce-list__item-inner').find('a.is-primary,button')[0].click();
           });
 
-          await browser.waitUntil(async () => {
-            return await browser.execute(() => {
-              return window.jQuery('#experimental_wc_settings_payments_main button.is-secondary').length > 0
-                  || window.jQuery('.woocommerce-list__item-inner a.is-secondary').length > 0;
+          await browser.waitUntil(() => {
+            return browser.execute(() => {
+              return window.jQuery('label.components-checkbox-control__label').length > 0
+                || window.jQuery('.is-secondary').length > 0;
             });
           }, { timeout: 30000 });
+
+          const hasCheckbox = await browser.execute(() => {
+            return window.jQuery('label.components-checkbox-control__label:contains(Enable cash on delivery payments)').parent().find('input').is('[type="checkbox"]');
+          });
+          if (hasCheckbox) {
+            const isCheckboxChecked = await browser.execute(() => {
+              return window.jQuery('label.components-checkbox-control__label:contains(Enable cash on delivery payments)').parent().find('input').is(':checked');
+            });
+            if (!isCheckboxChecked) {
+              await browser.execute(() => {
+                window.jQuery('label.components-checkbox-control__label:contains(Enable cash on delivery payments)').parent().find('input')[0].click();
+              });
+
+              await browser.execute(() => {
+                window.jQuery('button.is-primary')[0].click();
+              });
+
+              await browser.waitUntil(() => {
+                return browser.execute(() => {
+                  return window.jQuery('.components-snackbar__content:contains(Settings updated successfully)').length > 0;
+                });
+              });
+            }
+          } else {
+            await browser.waitUntil(async () => {
+              return await browser.execute(() => {
+                return window.jQuery('#experimental_wc_settings_payments_main button.is-secondary').length > 0
+                  || window.jQuery('.woocommerce-list__item-inner a.is-secondary').length > 0;
+              });
+            }, { timeout: 30000 });
+          }
         } else if (isWooCommerceCodInputFound || html.includes('#woocommerce_cod_enabled')) {
           await $('label[for="woocommerce_cod_enabled"]').click();
           await browser.execute(() => window.jQuery('.woocommerce-save-button')[0].click());
           await browser.waitUntil(async () => {
             return await browser.execute(() => window.jQuery('#message:contains(Your settings have been saved)').length > 0);
-          }, { timeout: 60000 });
+          }, { timeout: 90000 });
         } else if (isWoocommerceCodToggleFound || html.includes('data-gateway_id="cod"')) {
-          await browser.execute(() => {
-            window.jQuery('tr[data-gateway_id="cod"] .woocommerce-input-toggle--disabled').closest('a')[0].click();
-          });
+          await this.retry(3, async () => {
+            await browser.execute(() => {
+              window.jQuery('tr[data-gateway_id="cod"] .woocommerce-input-toggle--disabled').closest('a')[0].click();
+            });
 
-          try {
-            await $('tr[data-gateway_id="cod"] .woocommerce-input-toggle--enabled').waitForExist({ timeout: 90000 });
-          } catch (e) {
-            await this.dumpHtml();
-            throw e;
-          }
+            await $('tr[data-gateway_id="cod"] .woocommerce-input-toggle--enabled').waitForExist({ timeout: 30000 });
+          });
 
           if (await $('.woocommerce-save-button').isExisting()) {
             await browser.execute(() => {
@@ -290,6 +322,26 @@ class Website {
           throw new Error('unknown page html in woocommerce setup');
         }
       });
+    }
+
+    // launch store
+    await browser.url(`${await this.baseUrl()}/wp-admin/admin.php?page=wc-admin`);
+    await $('.woocommerce-homescreen .woocommerce-task-list__item-title').waitForExist({ timeout: 30000 });
+
+    const hasLaunchYourStore = await browser.execute(() => {
+      return window.jQuery('.woocommerce-task-list__item-title:contains(Launch your store)').length > 0;
+    });
+    if (hasLaunchYourStore) {
+      await browser.execute(() => {
+        window.jQuery('.woocommerce-task-list__item-title:contains(Launch your store)').closest('li')[0].click();
+      });
+
+      await $('.woocommerce-edit-site-sidebar-navigation-screen-launch-store-button__group').waitForExist({timeout: 30000});
+      await browser.execute(() => {
+        window.jQuery('.woocommerce-edit-site-sidebar-navigation-screen-launch-store-button__group button')[0].click();
+      });
+
+      await $('.woocommerce-launch-store__congrats-heading').waitForExist({ timeout: 30000 });
     }
 
     this.isWooCommerceSetup = true;
