@@ -160,6 +160,8 @@ class Woocommerce extends Base {
 				) {
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					echo $this->on_order( $order_id );
+				} else {
+					$this->logger->log( 'Order key does not match for ' . $order_id . ': found ' . $order->get_order_key() . ', actual is ' . $order_key );
 				}
 			}
 		}
