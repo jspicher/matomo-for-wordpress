@@ -24,20 +24,20 @@ class BlogProductPage extends Page {
   }
 
   async addToCart() {
-    await $('button[name="add-to-cart"]').waitForExist();
+    await $('.single_add_to_cart_button').waitForExist();
     await browser.execute(() => {
-      window.jQuery('button[name="add-to-cart"]')[0].click();
+      window.jQuery('.single_add_to_cart_button')[0].click();
     });
     await browser.waitUntil(async () => {
       const exists = await browser.execute(() => {
-        return window.jQuery && window.jQuery('a:contains("View cart")').length > 0;
+        return window.jQuery && window.jQuery('a:contains("View cart"):visible').length > 0;
       });
       return exists;
     });
 
     let checkoutPage = await Website.retry(3, async () => {
       let cp = await browser.execute(() => {
-        return window.jQuery ? window.jQuery('a:contains("View cart")').attr('href') : null;
+        return window.jQuery ? window.jQuery('a:contains("View cart"):visible').attr('href') : null;
       });
 
       if (!cp) {
@@ -46,14 +46,30 @@ class BlogProductPage extends Page {
 
       return cp;
     }, 500);
-    await browser.url(checkoutPage);
+    const allCookies = await browser.getCookies()
+    console.log('ALL COOKIES');
+    console.log(allCookies);
 
-    await browser.waitUntil(() => {
-      return browser.execute(() => {
-        // the checkout button can have different classes when run locally vs. CI
-        return window.jQuery('.checkout-button,.wc-block-cart__submit-button').length > 0;
-      });
-    }, { timeout: 60000 });
+    await browser.execute(() => {
+      window.jQuery('a:contains("View cart"):visible')[0].click();
+    });
+
+    await Website.retry(5, async () => {
+      try {
+        await browser.waitUntil(() => {
+          return browser.execute(() => {
+            // the checkout button can have different classes when run locally vs. CI
+            return window.jQuery('.checkout-button,.wc-block-cart__submit-button').length > 0;
+          });
+        }, { timeout: 60000 });
+      } catch (e) {
+        const allCookies = await browser.getCookies()
+        console.log('ALL COOKIES (error)');
+        console.log(allCookies);
+        await browser.refresh();
+        throw e;
+      }
+    });
   }
 
   async searchProducts(searchText: string) {
@@ -70,12 +86,42 @@ class BlogProductPage extends Page {
   }
 
   async checkout() {
-    await Website.retry(3, async () => {
-      await browser.execute(() => {
-        window.jQuery('.checkout-button,.wc-block-cart__submit-button')[0].click();
-      });
+    console.log('waiting for checkout button');
+    const allCookies = await browser.getCookies()
+    console.log('ALL COOKIES2');
+    console.log(allCookies);
 
-      return $('input#email,#billing_email').waitForExist({ timeout: 60000 });
+    await browser.waitUntil(() => {
+      return browser.execute(() => window.jQuery('.checkout-button,.wc-block-cart__submit-button').length > 0);
+    }, { timeout: 60000 });
+
+    await Website.retry(3, async () => {
+      console.log('clicking checkout button');
+      try {
+        await browser.execute(() => {
+          window.jQuery('.checkout-button,.wc-block-cart__submit-button')[0].click();
+        });
+      } catch (e) {
+        const allCookies = await browser.getCookies()
+        console.log('ALL COOKIES (error2)');
+        console.log(allCookies);
+        await browser.refresh();
+        throw e;
+      }
+    });
+
+    await Website.retry(3, async () => {
+      try {
+        return browser.waitUntil(() => {
+          return browser.execute(() => window.jQuery('input#email,#billing_email').length > 0);
+        }, { timeout: 60000 });
+      } catch (e) {
+        const allCookies = await browser.getCookies()
+        console.log('ALL COOKIES (error3)');
+        console.log(allCookies);
+        await browser.refresh();
+        throw e;
+      }
     });
   }
 }
